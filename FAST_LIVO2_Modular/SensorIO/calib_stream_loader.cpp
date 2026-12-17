@@ -204,11 +204,15 @@ static const CalibDecoderApi& get_calib_decoder_api() {
     // 3. 本机默认联编目录
     search_dirs.push_back(fs::path(L"E:\\StoneRecord\\ws-Work\\05_1_SpaticalCalibration\\build\\bin"));
 
+    // 4. 仓库随附副本 ThirdParty/calib_decoder（CMake 传入源码树路径）。排在联编目录之后：
+    //    联编目录存在时仍用其最新构建，不被仓库副本遮住
+    search_dirs.push_back(path_from_str(LIVO_BUNDLED_DECODER_DIR));
+
     for (const fs::path& dir : search_dirs) {
         hMod = try_load_from_dir(dir, s_api.dll_dir_utf8);
         if (hMod) break;
     }
-    // 4. 系统 PATH 兜底
+    // 5. 系统 PATH 兜底
     if (!hMod) {
         hMod = LoadLibraryW(L"CalibDecoder.dll");
         if (hMod) {

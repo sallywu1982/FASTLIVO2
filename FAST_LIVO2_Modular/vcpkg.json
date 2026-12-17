@@ -1,0 +1,12 @@
+{
+  "name": "fast-livo2-modular",
+  "version": "2.0.0",
+  "description": "Third-party static libraries of the FAST_LIVO2_Modular Windows port",
+  "builtin-baseline": "52d80838fb40c755b1615fbc9c7b994a33742a22",
+  "dependencies": [
+    "eigen3",
+    "yaml-cpp",
+    "pcl",
+    "opencv4"
+  ]
+}

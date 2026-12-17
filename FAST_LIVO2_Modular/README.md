@@ -60,7 +60,7 @@
 ### 2. 底层基础工程（3 个依赖目标）
 
 - **`Common`**（纯头文件接口库）：定义 19 维状态结构体 `StatesGroup`（`Common/State.h`）及李代数 `Exp`/`Log`/反对称矩阵运算（`Common/utils/so3_math.h`），**仅依赖 Eigen3**。
-- **`ThirdParty`**（静态库）：内置 `vikit` 相机几何模型（针孔、等距鱼眼、多项式等）、`Sophus` 李群库，以及去 ROS 化所需的轻量级消息与日志垫片（`ThirdParty/shim/`）。
+- **`ThirdParty`**（静态库）：内置 `vikit` 相机几何模型（针孔、等距鱼眼、多项式等）、`Sophus` 李群库，以及去 ROS 化所需的轻量级消息与日志垫片（`ThirdParty/shim/`）。同目录下的 `ThirdParty/calib_decoder/` 存放随仓库分发的解码库（10 个文件，非源码、不参与编译，运行时动态加载，见第五节第 1 小节）。
 - **`SensorTypes`**（纯头文件接口库）：在 `Common` + `ThirdParty` 之上引入 PCL 点云类型定义（`Common/utils/types.h`）与帧间数据包结构（`Common/common_lib.h`）。
 
 ### 3. 可执行程序（7 个 `.exe`）
@@ -138,9 +138,11 @@ residual = h(candidate) - z
 
 ### 1. 环境前置依赖
 
-本工程复用工作区已就绪的本地工具链与静态依赖库（无需联网下载）：
-- **Visual Studio 2026**（含 `x64` C++ 工具集 `v145` 及内置 CMake / CTest）
-- 上级工作区离线静态包：`..\FAST_LIVO2_HU\ENV\vcpkg` 与 `..\FAST_LIVO2_HU\src\livo_core\build\vcpkg_installed`（`x64-windows-static`，含 Eigen3、yaml-cpp、PCL、OpenCV、OpenMP）
+- **Visual Studio 2026**（含 `x64` C++ 工具集 `v145` 及内置 CMake / CTest）。
+- **第三方静态库**（`x64-windows-static`，仓库不含，依赖清单见根目录 `vcpkg.json`）：Eigen3 5.0.1、yaml-cpp 0.9.0、PCL 1.15.1（连带 Boost 1.92.0）、OpenCV 4.12.0，版本锁定在 vcpkg 官方仓库提交 `52d8083`（2026-09-11）；OpenMP 由 VS 编译器自带。获取方式二选一：
+  - **方式 A：复用已编译好的离线静态包（无需联网）**。离线包不在仓库内（约 9.2 GB），需另行获取。用 `-VcpkgRoot` 指定 vcpkg 目录（也可用环境变量 `VCPKG_ROOT`）、`-VcpkgInstalledDir` 指定其 `vcpkg_installed` 目录；两者都不传时，脚本默认找与仓库同级的工作区目录 `..\FAST_LIVO2_HU\ENV\vcpkg` 和 `..\FAST_LIVO2_HU\src\livo_core\build\vcpkg_installed`，存在才使用。
+  - **方式 B：联网自动安装**。只指定 vcpkg 目录：首次配置时 CMake 按 `vcpkg.json` 自动执行 `vcpkg install`，装到 `build\vs2026\vcpkg_installed`。vcpkg 从 `https://github.com/microsoft/vcpkg` 或镜像 `https://gitee.com/mirrors/vcpkg.git` 克隆，其历史需包含提交 `52d8083`；OpenCV、PCL 要从源码编译，耗时较长。
+- **解码库**（直读原始 `.lid` / `.dat` / `.imu` / `.mot` 时用，读 `.txt` 不需要）：仓库已随附在 `ThirdParty\calib_decoder\`，共 10 个文件——`CalibDecoder.dll` 及其依赖 `LidDecodeDll.dll`、`Base.dll`、`EpicEpr.dll`、`KS2900.dll`、4 个 `LjyyLaserSDK*.dll`，以及跳秒表 `leapseconds.ini`（2026-12-17 取自标定工程 `05_1_SpaticalCalibration` 的 `build\bin`）。运行时自动加载，无需安装；需要 VC++ 运行库（随 VS 安装）。
 
 ### 2. 一键生成 VS 解决方案并编译
 
@@ -152,6 +154,12 @@ residual = h(candidate) - z
 
 # 如需生成带调试符号的优化版（方便断点单步看变量）
 .\GenerateVS.ps1 -Build -Configuration RelWithDebInfo
+
+# 其他电脑：指定 vcpkg 目录与现成的离线静态包目录
+.\GenerateVS.ps1 -Build -Configuration Release -VcpkgRoot <vcpkg目录> -VcpkgInstalledDir <vcpkg_installed目录>
+
+# 其他电脑：没有离线包时只指定 vcpkg 目录，按 vcpkg.json 联网自动安装
+.\GenerateVS.ps1 -Build -Configuration Release -VcpkgRoot <vcpkg目录>
 ```
 
 生成后可直接双击打开 **`FAST_LIVO2_Modular.sln`**：
@@ -199,7 +207,7 @@ Config/
 - `--ds` 数据集目录结构约定：
   - **推荐（零中间文件直读）**：`Lidar/*.lid` + `Pos/*.dat`（或 `*.imu`）+ 可选 `Motor/*.mot`（旋转电机雷达自动转电机 0° 系→Body）+ 可选 `Image/M/*-M.JPG`（纯 LIO 模式允许无图像目录）。
   - **兼容旧版**：目录中无 `.lid` 或无 `.dat/.imu` 时，自动回退读取 `Lidar/*.txt` 与 `Pos/*_IMU.txt`（如 `Tests/synthetic`）。
-  - 直读依赖运行期动态加载的 `CalibDecoder.dll`（按序查找：`.exe` 同目录 → 环境变量 `LIVO_CALIB_DECODER_DIR` → 本机默认 `E:\StoneRecord\ws-Work\05_1_SpaticalCalibration\build\bin` → 系统 `PATH`）。
+  - 直读依赖运行期动态加载的 `CalibDecoder.dll`（按序查找：`.exe` 同目录 → 环境变量 `LIVO_CALIB_DECODER_DIR` → 本机默认联编目录 `E:\StoneRecord\ws-Work\05_1_SpaticalCalibration\build\bin` → 仓库随附副本 `ThirdParty\calib_decoder` → 系统 `PATH`）。单独分发 exe 时，把 `ThirdParty\calib_decoder\` 下的 10 个文件与 exe 放在同一目录；解码库有更新时用新文件覆盖该目录（联编目录存在时程序仍优先用联编目录的最新构建）。
 - 运行输出默认写入 `Output/Log/`：
   - `Output/Log/result/<seq_name>.txt`：输出轨迹与速度（`t px py pz qx qy qz qw vx vy vz`）
   - `Output/Log/result/<seq_name>_effective_params.yaml`：本次运行合并生效的完整参数快照
@@ -270,7 +278,7 @@ Config/
 ## 七、测试排错提示与常见雷区
 
 ### 1. 数据与配置常见问题
-- **一启动就报“数据集目录不合规”或找不到 `CalibDecoder.dll`**：检查 `--ds` 目录下是否存在 `Lidar/`（含 `.lid` 或 `.txt`）和 `Pos/`（含 `.dat`、`.imu` 或 `*_IMU.txt`）；纯 LIO（`img_en: 0`）可无 `Image/M/`，开启视觉（`img_en: 1`）时图片必须在 `Image/M/` 下。若提示未能加载 `CalibDecoder.dll`，设置环境变量 `LIVO_CALIB_DECODER_DIR` 指向包含 `CalibDecoder.dll` 及其依赖 DLL 的目录即可。
+- **一启动就报“数据集目录不合规”或找不到 `CalibDecoder.dll`**：检查 `--ds` 目录下是否存在 `Lidar/`（含 `.lid` 或 `.txt`）和 `Pos/`（含 `.dat`、`.imu` 或 `*_IMU.txt`）；纯 LIO（`img_en: 0`）可无 `Image/M/`，开启视觉（`img_en: 1`）时图片必须在 `Image/M/` 下。若提示未能加载 `CalibDecoder.dll`，先确认 `ThirdParty\calib_decoder\` 完整（10 个文件）；使用仓库外的 exe 时，把该目录下的文件放到 exe 同目录，或设置环境变量 `LIVO_CALIB_DECODER_DIR` 指向该目录。
 - **一直打印“背压等待 / 预滚扩容”不进解算**：99% 是 `preprocess/lidar_txt_format` 选错了（把 133G 数据用了 `0`，或把 203G 数据用了 `2`），导致解析出的雷达时间戳与 IMU 时间戳不在同一个数量级。
 - **短片段数据跑完提示 `(无EKF更新)`、轨迹文件为空**：YAML 默认 `imu/init_mode: 1` 需要开头有**连续 5 秒严格静止**才会完成初始化；在此之前（最长等待 `init_timeout_sec: 30` 秒）雷达帧会被跳过。测几秒钟的截取短片段或全程晃动数据时，将 `init_mode` 改为 `0` 并把 `imu_int_frame` 调小（如 `20`~`50`）即可立即起算。
 

@@ -56,6 +56,8 @@ livo_module(SensorIO SensorIO/calib.cpp SensorIO/param_loader.cpp SensorIO/livo/
   SensorIO/calib_stream_loader.cpp SensorIO/rt_source.h
   SensorIO/file_replay_source.cpp SensorIO/file_replay_source.h SensorIO/device_source_stub.h)
 target_link_libraries(SensorIO PUBLIC yaml-cpp::yaml-cpp)
+# Decoder DLLs shipped in ThirdParty/calib_decoder: handed to the runtime loader as its fallback search location
+target_compile_definitions(SensorIO PUBLIC LIVO_BUNDLED_DECODER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/calib_decoder")
 livo_module(DataSync DataSync/MeasurementQueue.cpp DataSync/MeasurementQueue.h)
 livo_module(INS INS/IMU_Processing.cpp INS/IMU_Processing.h INS/imu_integrator.cpp INS/livo/imu_integrator.hpp)
 livo_module(Map Map/voxel_map.cpp Map/voxel_map.h)
