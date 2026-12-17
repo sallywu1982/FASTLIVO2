@@ -1,0 +1,111 @@
+common:
+  img_topic: "/left_camera/image"
+  lid_topic: "/livox/lidar"
+  imu_topic: "/livox/imu"
+  img_en: 1   # VIO开(09-11验证优于纯LIO: ATE 6.7 vs 15.4m)
+  lidar_en: 1
+  ros_driver_bug_fix: false
+
+extrin_calib:   # [rt 2026-11-07] 默认取《04_133G_Body系到相机系外参RT推导_2026-10-28.md》§5定稿值(定稿编译2026-10-30, 晚于SDK 10-27打包值):
+  #   Rcl=R_c2bᵀ(相机<-Body, 已含电机链R_m2b复合), Pcl=-Rcl·t_c2b; 验证: 投影对齐med 5.5px(随机基线16.2px), 与独立标定R_U夹角0.911°(04文档§6)
+  #   extrinsic_R= u1IMUAxis 轴重排(R=-Y,F=-Z,U=+X, 字节按Body的R/F/U序, 勿用转置——曾致轨迹发散28km, 04文档§7.6)
+  #   SDK 10-27 打包值(Rcl=[0.99988,-0.0103,...] Pcl=[0.0214,...])另存于同目录 lio_params_variant_sdk1027.yaml 备选
+  extrinsic_T: [0, 0, 0]                                # B1 原点 = IMU 中心(04文档§5口径)
+  extrinsic_R: [0, 0, 1, -1, 0, 0, 0, -1, 0]           # = M_axis (u1IMUAxisR/F/U 轴重排)
+  Rcl: [ 0.999973, -0.007115,  0.001942,
+        -0.004273, -0.773516, -0.633762,
+         0.006012,  0.633736, -0.773526]
+  Pcl: [-0.001375, -0.015269, -0.030820]
+
+time_offset: 
+  imu_time_offset: 0.0
+  img_time_offset: 0.0
+  exposure_time_init: 0.004
+
+preprocess:
+  point_filter_num: 1
+  lidar_txt_format: 2   # [LDRAW] 0=5µs量化(203G/Merged) 1=133G重排10列 2=公司I系RawLidar原始8列直读(免转换)
+  lidar_frame_ms: 96    # [改动#15] EKF吃雷达帧周期(毫秒, 原硬编码96=10.4Hz): 133G电机2s/圈可试192/384(每帧35°/69°方位); 合法域[20,2000]越界钳回96
+  filter_size_surf: 0.03 #控制参与配准的点云降采样体素大小，室内极限0.03
+  lidar_type: 5 # Livox Avia LiDAR
+  scan_line: 32
+  blind: 0.3
+  max_range: 0   # [133G 2026-10-19] 远端距离门限(米, 0=不限): 滤远回波(实测>30m仅0.016%且多为噪声), 防 VoxelGrid 索引溢出(溢出会整帧返回空云丢特征)
+
+vio:
+  max_iterations: 10
+  outlier_threshold: 1000 # 78 100 156 #100 200 500 700 infinite
+  img_point_cov: 1000 # 100 1000 这个参数为1000视觉基本只陪跑，可以尝试100~300
+  patch_size: 8
+  patch_pyrimid_level: 4
+  normal_en: true
+  raycast_en: false
+  inverse_composition_en: false
+  exposure_estimate_en: true
+  inv_expo_cov: 0.1
+
+imu:
+  imu_en: true
+  imu_int_frame: 400   # 2s@200Hz = 静止检测窗/初始化窗(09-19: 600→400, 配合init_mode=1)
+  # [2026-09-19] 自动静止选段初始化(规格=script_tool/static_detector.py): 连续5s静止确认+尾随2s取数
+  #   检测器吃雷达启动前的预启动IMU(~30s); 无静止段时超时回退旧逻辑(前N条盲平均)
+  init_mode: 1           # 0=旧逻辑(官方语义,official档保持) 1=自动静止选段
+  init_th_gyr_std: 0.03  # ① max轴std(ω) rad/s (真静止实测0.002~0.007)
+  init_th_acc_dev: 0.02  # ② mean|‖a‖-g| g (真静止实测0.0045)
+  init_th_tilt_deg: 0.5  # ③ 前后半窗加计方向夹角,倾角守卫(陀螺bias免疫, 真静止0.00x°)
+  init_th_mean_gyr: 0.03 # ④ ‖mean(ω)‖ rad/s 持续转动守卫(静止时≈bias 0.009)
+  init_confirm_frame: 400  # 5s确认窗(样本数)
+  init_timeout_sec: 30.0    # 无静止段回退旧逻辑的超时(自首帧雷达起算)
+  # 陀螺bias初值注入通道(2026-09-16试验证伪: 正确实测值也劣于0+在线收敛,保持0)
+  gyro_bias_init_x: 0.0
+  gyro_bias_init_y: 0.0
+  gyro_bias_init_z: 0.0
+  acc_cov: 0.8   # 09-11扫描定案: 0.5~1.0平台区,当前最优(物理实测0.077反而崩,cov是权重非std)
+  gyr_cov: 1.0   # 09-11扫描定案(0.108实测/2.0放大均崩)
+  b_acc_cov: 0.001 # 0.1
+  b_gyr_cov: 0.001 # 0.1
+
+lio:
+  max_iterations: 10 #20
+  dept_err: 0.02
+  beam_err: 0.05
+  min_eigen_value: 0.0025 # 0.005
+  voxel_size: 0.2 #0.1-0.2 LIO体素地图的分辨率，影响内存，参数为0.1时，户外会完全漂移
+  max_layer: 2 #3
+  max_points_num: 100 #100
+  max_voxel_capacity: 4000000  # 测试A:仅恢复LRU
+  layer_init_num: [5, 5, 5, 5, 5]
+
+local_map:  
+  map_sliding_en: false  # 09-10 关滑窗(发散时删光地图致恶性循环),内存由LRU管
+  half_map_size: 50   # 减半:发散时不至于删光全图
+  sliding_thresh: 8
+
+uav:
+  imu_rate_odom: true   # [2026-09-29改动#7] 离线落地生效: 轨迹按IMU频率(200Hz)逐样本落盘, 对齐公司pos产品; false退回每帧LIO一行(~11Hz)
+  gravity_align_en: true #重力
+
+publish:
+  dense_map_en: true
+  pub_effect_point_en: false 
+  pub_plane_en: false
+  pub_scan_num: 1
+  blind_rgb_points: 0.0
+
+evo:
+  seq_name: "phiM"
+  pose_output_en: true
+  pose_smooth_en: true   # [改动#9] 200Hz轨迹修正量插值平滑(零滞后,段尾保持EKF状态); false=改动#7原始锯齿行为
+
+pcd_save:
+  pcd_save_en: true
+  type: 0 # 0: World Frame, 1: Body Frame;
+  colmap_output_en: false # need to set interval = -1
+  filter_size_pcd: 0.05   # 不生效
+  interval: 400
+  # how many LiDAR frames saved in each pcd file;
+  # -1 : all frames will be saved in ONE pcd file, may lead to memory crash when having too much frames.
+
+image_save:
+  img_save_en: false
+  interval: 1

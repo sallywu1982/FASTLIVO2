@@ -1,0 +1,130 @@
+# ==============================================================================
+# FAST_LIVO2_Modular 精简参数模板（所有键名均已核对源码，可直接传给 --params）
+# 已剔除不生效/纯 ROS 遗留字段（*_topic、ros_driver_bug_fix、b_acc/gyr_cov、filter_size_pcd）
+# ==============================================================================
+
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║  第一区：日常高频调参（跑模式、改输出名、控速度与精度，平时主要改这里）      ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+
+common:
+  lidar_en: 1                  # 激光总开关：1 开 / 0 关
+  img_en: 1                    # 视觉总开关：1 跑 LIVO（激+惯+视）；0 跑纯 LIO（只看激光+IMU）
+
+evo:
+  seq_name: "demo_run"         # 输出轨迹文件名 -> Output/Log/result/<seq_name>.txt（对比实验记得改名防覆盖）
+  pose_output_en: true         # 是否写出轨迹文件
+  pose_smooth_en: true         # 200Hz 轨迹是否平滑去锯齿（建议 true）
+
+uav:
+  imu_rate_odom: true          # true = 200Hz 高频轨迹（对齐 POS）；false = 仅每帧激光输出一行（~10Hz）
+  gravity_align_en: true       # 开局是否自动把世界系 Z 轴对齐重力方向（建议 true，地图不歪）
+
+pcd_save:
+  pcd_save_en: true            # 是否存 .pcd 点云地图（纯调轨迹/测速时改 false 可大幅提速省磁盘）
+  type: 0                      # 点云坐标系：0 = 世界系；1 = 车体系
+  interval: 400                # 每 N 帧切一个分段 .pcd；-1 = 全拼成 1 个大文件（大场景易爆内存）
+  colmap_output_en: false      # 是否同时导出 COLMAP 稀疏重建格式（开启时需配合 interval: -1）
+
+publish:
+  dense_map_en: true           # true = 存完整去畸变稠密点云；false = 仅存降采样后的稀疏点云
+  pub_scan_num: 1              # 每 N 帧向彩色点云落盘叠加 1 次（一般保持 1）
+  blind_rgb_points: 0.0        # 给点云上色时的近距盲区（米），小于此距离不写入彩色点云
+
+image_save:
+  img_save_en: false           # 是否把处理过的图像与位姿另存出来（平时关）
+  interval: 1                  # 每 N 帧存 1 张
+
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║  第二区：换设备才改（传感器外参、时间偏置、输入格式与裁剪范围）              ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+
+extrin_calib:                  # 【换设备必核对】默认值为 203G（133G 请抄 Config/133G_26086449/lio_params.yaml）
+  extrinsic_T: [0, 0, 0]       # 雷达 -> IMU 平移（米）
+  extrinsic_R: [1, 0, 0,       # 雷达 -> IMU 旋转矩阵（3x3 行优先）
+                0, 1, 0,
+                0, 0, 1]
+  Rcl: [-0.0154805898, -0.9998794831, -0.0011707747,   # 雷达 -> 相机 旋转矩阵（3x3）
+         0.3206527873, -0.0038554140, -0.9471889599,
+         0.9470702938, -0.0150384559,  0.3206738273]
+  Pcl: [0.007024, -0.099315, -0.002688]                # 雷达 -> 相机 平移（米）
+
+time_offset:                   # 传感器时间戳固定偏置（秒），硬件已同步均填 0.0
+  imu_time_offset: 0.0
+  img_time_offset: 0.0
+  lidar_time_offset: 0.0
+  exposure_time_init: 0.004    # 相机初始曝光估计（秒）
+
+preprocess:
+  # --- 常用调速/滤噪 ---
+  filter_size_surf: 0.03       # 配准降采样体素大小（米）：越小越密越准越慢（室内 0.03~0.1，室外 0.2~0.5）
+  point_filter_num: 1          # 每 N 个点取 1 个（1 = 不抽稀；算不过来时改 2 或 3）
+  blind: 0.3                   # 近距盲区（米），滤除机身/手臂反射点
+  max_range: 0.0               # 远距截断（米），0 = 不限；噪点多或防体素溢出可设 30.0
+  lidar_frame_ms: 96           # 切帧周期（毫秒，范围 20~2000，默认 96ms ≈ 10.4Hz）
+  # --- 仅换设备或读旧 .txt 才改 ---
+  lidar_txt_format: 0          # 仅无 .lid 回退 .txt 时有效：0=203G 8列 / 1=133G 10列 / 2=RawLidar 8列
+  lidar_type: 1                # 型号标记：203G 填 1，133G 填 5
+  scan_line: 4                 # 线数：203G 填 4，133G/XT32 填 32，JT128 填 128
+
+raw_calib:                     # 【仅带 Motor/*.mot 的旋转电机雷达生效】固定雷达（如 203G）自动忽略以下电机外参
+  use_motor0: true             # 检测到 Motor/*.mot 时启用“雷达->电机0°系->Body”两级变换
+  min_dist: 0.05               # 原始解码最小距离过滤（米）
+  max_dist: 1000.0             # 原始解码最大距离过滤（米）
+  echo: 0                      # 回波选择：0 默认全部 / 1 仅首回波 / 2 双回波
+  motor_mount_ang:   [-90.0, 0.0, 180.0]  # 雷达->电机设计角（度，来源 deviceparameters: u4LidarAngleX/Y/Z）
+  motor_res_ang:     [0.0, 0.0, 0.0]      # 雷达->电机标定误差角（度，来源 f8LidarPRYX/Y/Z，按单机标定值填）
+  motor_mount_t:     [0.0, -0.019, 0.0]   # 雷达->电机杆臂平移（米，来源 f8LidarArmRFUX/Y/Z）
+  motor_to_body_ang: [90.0, 0.0, 0.0]     # 电机0°系->Body 设计角（BASE 库 ZYX，度，来源 u4MotorAngleX/Y/Z）
+  motor_to_body_err: [0.0, 0.0, 0.0]      # 电机0°系->Body 标定误差角（BASE 库 ZYX，度，来源 f8MotorPRYX/Y/Z，按单机填）
+  motor_to_body_t:   [0.0, 0.114, 0.005]  # 电机0°系->Body 杆臂平移（米，来源 f8MotorArmRFUX/Y/Z；133G 26086449 为 0.109）
+
+# ╔════════════════════════════════════════════════════════════════════════════╗
+# ║  第三区：算法底层参数（已实测稳定，非定位调优一般保持默认）                  ║
+# ╚════════════════════════════════════════════════════════════════════════════╝
+
+imu:
+  # --- 常用开关 ---
+  imu_en: true                 # false = 退化为纯激光里程计（LO）
+  init_mode: 1                 # 1 = 自动找开头静止段初始化（推荐）；0 = 直接前 N 帧盲平均（测短片段/全程晃动改 0）
+  imu_int_frame: 400           # 初始化采样数（200Hz 下 400 = 2 秒；init_mode=0 测短片段可改 20~50）
+  # --- 静止检测阈值与滤波权重（已标定，通常不动） ---
+  init_confirm_frame: 1000     # 连续静止确认窗（样本数；203G 用 1000=5s，133G 可用 400=2s）
+  init_timeout_sec: 30.0       # 超时找不到静止段则强行回退旧逻辑（秒）
+  init_th_gyr_std: 0.03        # 静止判定①：陀螺各轴标准差上限（rad/s）
+  init_th_acc_dev: 0.02        # 静止判定②：加计模长偏离 1g 上限（g）
+  init_th_tilt_deg: 0.5        # 静止判定③：前后半窗倾角变化上限（度）
+  init_th_mean_gyr: 0.03       # 静止判定④：平均角速度模长上限（rad/s）
+  acc_cov: 0.8                 # 加计噪声权重（越大越信激光/视觉，0.5~1.0 最稳）
+  gyr_cov: 1.0                 # 陀螺噪声权重
+  gyro_bias_init_x: 0.0        # 手动陀螺零偏初值（保持 0 让滤波在线收敛即可）
+  gyro_bias_init_y: 0.0
+  gyro_bias_init_z: 0.0
+
+lio:
+  voxel_size: 0.2              # 地图网格大小（米）：室内 0.2，室外大场景 0.4~0.5
+  max_layer: 2                 # 八叉树最大细分深度（2 或 3）
+  layer_init_num: [5, 5, 5, 5, 5] # 各层拟合平面所需最少点数
+  max_points_num: 100          # 单体素最多保存点数
+  max_voxel_capacity: 4000000  # LRU 体素地图上限（控内存防 OOM）
+  min_eigen_value: 0.0025      # 平面度门槛（越小越严，室外粗糙场景可放宽至 0.01）
+  dept_err: 0.02               # 激光测距不确定度（米）
+  beam_err: 0.05               # 激光束发散角不确定度（度）
+  max_iterations: 30           # 每帧激光 ICP 最大迭代次数（提速可压到 10）
+
+local_map:
+  map_sliding_en: false        # 关滑窗改靠上面 LRU 淘汰，防止抖动删光全图
+  half_map_size: 50            # 仅 map_sliding_en=true 时生效：滑窗半宽（米）
+  sliding_thresh: 8            # 仅 map_sliding_en=true 时生效：触发移动阈值（米）
+
+vio:
+  img_point_cov: 1000          # 视觉像素噪声权重（越小视觉越强势：1000 偏保守，100~300 视觉主导更强）
+  max_iterations: 20           # 金字塔每层最大迭代次数（提速可改 5~10）
+  outlier_threshold: 1000      # 光度异常点剔除阈值
+  patch_size: 8                # 跟踪图像块边长（像素）
+  patch_pyrimid_level: 4       # 图像金字塔层数（3 或 4）
+  normal_en: true              # 利用激光平面法向量做图像块仿射变形（核心精度项，建议 true）
+  exposure_estimate_en: true   # 在线估计相机曝光变化（明暗切换场景建议 true）
+  inv_expo_cov: 0.1            # 逆曝光估计的过程噪声权重
+  inverse_composition_en: false # false = 前向更新（支持曝光估计）；true = 逆向组合（更快但不估曝光）
+  raycast_en: false            # 是否开启光线投射补视觉点（较耗时，默认 false）

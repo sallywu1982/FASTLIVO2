@@ -1,0 +1,53 @@
+# ==============================================================================
+# Layer 2：设备硬件档案 —— 133G (DeviceID 26086449，旋转电机 Hesai XT32 + NavTech)
+# 仅含本机硬件标定（相机内参 + Body/相机外参 + 电机两级标定外参），来源于 deviceparameters_133G.txt
+# ==============================================================================
+
+# --- 中相机内参（Pinhole） ---
+cam_model: Pinhole
+cam_width: 1280
+cam_height: 1080
+scale: 0.5
+cam_fx: 1736.851851852
+cam_fy: 1736.851851852
+cam_cx: 638.466666667
+cam_cy: 545.657407407
+cam_d0: 0.08318877
+cam_d1: -0.05315893
+cam_d2: -0.00302365
+cam_d3: 0.00026011
+
+# --- 传感器外参（Body(B1)<->IMU 轴重排 / Body(B1)<->相机） ---
+extrin_calib:
+  extrinsic_T: [0, 0, 0]
+  extrinsic_R: [ 0,  0,  1,
+                -1,  0,  0,
+                 0, -1,  0]
+  Rcl: [ 0.999973, -0.007115,  0.001942,
+        -0.004273, -0.773516, -0.633762,
+         0.006012,  0.633736, -0.773526]
+  Pcl: [-0.001375, -0.015269, -0.030820]
+
+time_offset:
+  imu_time_offset: 0.0
+  img_time_offset: 0.0
+  exposure_time_init: 0.004
+
+preprocess:
+  lidar_type: 5
+  scan_line: 32
+  lidar_txt_format: 2
+  lidar_frame_ms: 96
+
+# --- 旋转电机两级出厂标定外参（仅直读原始 .lid + Motor/*.mot 时生效） ---
+raw_calib:
+  use_motor0: true
+  motor_mount_ang:   [-90.0, 0.0, 180.0]
+  motor_res_ang:     [-0.12878, 0.119611, 0.0]
+  motor_mount_t:     [0.0, -0.019, 0.0]
+  motor_to_body_ang: [90.0, 0.0, 0.0]
+  motor_to_body_err: [-0.0201, 1.0712, 0.1272]
+  motor_to_body_t:   [0.0, 0.109, 0.005]
+
+imu:
+  init_confirm_frame: 400

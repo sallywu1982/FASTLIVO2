@@ -1,0 +1,107 @@
+# ==============================================================================
+# Layer 1：算法底座默认参数（全部底层默认值集中在这里，日常跑数据无需打开）
+# 加载顺序：base_defaults.yaml → devices/<设备>.yaml → preset → run.yaml（后者覆盖前者）
+# ==============================================================================
+
+common:
+  lidar_en: 1
+  img_en: 1
+
+time_offset:
+  imu_time_offset: 0.0
+  img_time_offset: 0.0
+  lidar_time_offset: 0.0
+  exposure_time_init: 0.004
+
+preprocess:
+  point_filter_num: 1
+  filter_size_surf: 0.05
+  blind: 0.3
+  max_range: 0.0
+  lidar_frame_ms: 96
+  lidar_txt_format: 0
+  lidar_type: 1
+  scan_line: 4
+
+raw_calib:
+  use_motor0: true
+  min_dist: 0.05
+  max_dist: 1000.0
+  echo: 0
+  motor_mount_ang:   [-90.0, 0.0, 180.0]
+  motor_res_ang:     [0.0, 0.0, 0.0]
+  motor_mount_t:     [0.0, -0.019, 0.0]
+  motor_to_body_ang: [90.0, 0.0, 0.0]
+  motor_to_body_err: [0.0, 0.0, 0.0]
+  motor_to_body_t:   [0.0, 0.114, 0.005]
+
+imu:
+  imu_en: true
+  init_mode: 1
+  imu_int_frame: 400
+  init_confirm_frame: 1000
+  init_timeout_sec: 30.0
+  init_th_gyr_std: 0.03
+  init_th_acc_dev: 0.02
+  init_th_tilt_deg: 0.5
+  init_th_mean_gyr: 0.03
+  acc_cov: 0.8
+  gyr_cov: 1.0
+  gyro_bias_init_x: 0.0
+  gyro_bias_init_y: 0.0
+  gyro_bias_init_z: 0.0
+
+lio:
+  voxel_size: 0.2
+  max_layer: 2
+  layer_init_num: [5, 5, 5, 5, 5]
+  max_points_num: 100
+  max_voxel_capacity: 4000000
+  min_eigen_value: 0.0025
+  dept_err: 0.02
+  beam_err: 0.05
+  max_iterations: 20
+
+local_map:
+  map_sliding_en: false
+  half_map_size: 50
+  sliding_thresh: 8
+
+vio:
+  img_point_cov: 1000
+  max_iterations: 15
+  outlier_threshold: 1000
+  patch_size: 8
+  patch_pyrimid_level: 4
+  normal_en: true
+  exposure_estimate_en: true
+  inv_expo_cov: 0.1
+  inverse_composition_en: false
+  raycast_en: false
+
+adaptive:
+  scene_adapt_en: false
+
+uav:
+  imu_rate_odom: true
+  gravity_align_en: true
+
+publish:
+  dense_map_en: true
+  pub_scan_num: 1
+  blind_rgb_points: 0.0
+
+evo:
+  seq_name: "run_default"
+  pose_output_en: true
+  pose_smooth_en: true
+
+pcd_save:
+  pcd_save_en: true
+  type: 0
+  interval: 400
+  colmap_output_en: false
+
+image_save:
+  img_save_en: false
+  interval: 1

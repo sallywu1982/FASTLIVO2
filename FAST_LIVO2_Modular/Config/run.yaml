@@ -1,0 +1,20 @@
+# ==============================================================================
+# Layer 3：日常任务配置（平时跑数据只需看/改这几行）
+# 用法：replay_runner.exe --ds <数据目录> --device Config/devices/203G_26076410.yaml --run Config/run.yaml
+# ==============================================================================
+
+preset:
+  mode: "livo"             # 运行模式：livo(激+惯+视) | lio(纯激+惯) | lo(纯激光)
+  scene: "auto"            # 场景挡位：auto(雷达测距自适应) | indoor(室内) | outdoor(室外)
+
+evo:
+  seq_name: "demo_run"     # 输出轨迹文件名 -> Output/Log/result/<seq_name>.txt
+
+pcd_save:
+  pcd_save_en: true        # 是否保存 .pcd 点云（纯测轨迹/提速时可改 false）
+
+# --- 【可选】专家微调覆写：想临时改任意底层参数直接写下面，自动覆盖 preset 与底座 ---
+# vio:
+#   img_point_cov: 200
+# lio:
+#   max_iterations: 10
